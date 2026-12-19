@@ -1,0 +1,13 @@
+__pycache__/
+env/
+*.swp
+*.swo
+*.log
+build/
+dist/
+*.spec
+
+*.db
+*.db:encryptable
+
+.VSCodeCounter/
