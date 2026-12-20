@@ -16,11 +16,13 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 '''
 
-from PySide6.QtCore import Qt, QStandardPaths
+from PySide6.QtCore import Qt, QStandardPaths, QTimer
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QTableWidget, QTableWidgetItem, QWidget, QPushButton, QHeaderView, QAbstractItemView, QDialog, QMessageBox, QFileDialog
 
 from .doi_dialogs import AddEditDialog
-from core.settings import load as l, imp, exp
+from core.settings import load as l, save as s, imp, exp
+from core.utils import get_color
 
 class DOITable(QTableWidget):
 	def __init__(self, parent: QWidget, add_btn: QPushButton, edit_btn: QPushButton, del_btn: QPushButton, imp_btn: QPushButton, exp_btn: QPushButton):
@@ -34,6 +36,7 @@ class DOITable(QTableWidget):
 		self.setColumnCount(2)
 		self.setHorizontalHeaderLabels(['Reference name', 'DOI number'])
 		self.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+		self.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
 		self.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
 
 		self.horizontalHeader().setHighlightSections(False)
@@ -51,6 +54,10 @@ class DOITable(QTableWidget):
 		self.imp_btn.clicked.connect(self.imp)
 		self.exp_btn.clicked.connect(self.exp)
 		self.itemSelectionChanged.connect(self.upd_btns)
+		self.itemDelegate().closeEditor.connect(self.upd_clr)
+		self.cellChanged.connect(lambda: QTimer.singleShot(0, lambda: s('last_refs', self.get_value())))
+
+		self.highlighted_rows = []
 
 		self.upd_btns()
 	
@@ -59,9 +66,11 @@ class DOITable(QTableWidget):
 		self.edit_btn.setEnabled(len(sel_rows) == 1)
 		self.del_btn.setEnabled(len(sel_rows))
 
-	def _select_row(self, row: int):
-		self.selectRow(row)
-		self.setCurrentCell(row, 0)
+	def upd_clr(self, editor, hint):
+		index = self.currentIndex()
+		if not index.isValid(): return
+		for i in range(2):
+			self.item(index.row(), i).setBackground(QColor(0, 0, 0, 0))
 
 	def add(self):
 		dialog = AddEditDialog(self)
@@ -75,8 +84,6 @@ class DOITable(QTableWidget):
 			item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsDropEnabled)
 			self.setItem(rowcnt, i, item)
 
-		self._select_row(rowcnt)
-
 	def edit_(self):
 		sel_row = self.selectionModel().selectedRows()
 		row = sel_row[0].row()
@@ -89,8 +96,6 @@ class DOITable(QTableWidget):
 			item = QTableWidgetItem(values[i])
 			item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsDropEnabled)
 			self.setItem(row, i, item)
-		
-		self._select_row(row)
 
 	def del_(self):
 		sel_rows = self.selectionModel().selectedRows()
@@ -98,6 +103,32 @@ class DOITable(QTableWidget):
 		rows.sort(reverse=True)
 		for row in rows:
 			self.removeRow(row)
+
+	def get_value(self) -> list:
+		data = []
+		for i in range(self.rowCount()):
+			data.append((self.item(i, 0).text(), self.item(i, 1).text()))
+		return data
+
+	def set_data(self, data: list):
+		rcnt = self.rowCount()
+		for i in range(rcnt):
+			self.removeRow(0)
+		cnt = 0
+		for row in data:
+			self.insertRow(cnt)
+			for i in range(2):
+				item = QTableWidgetItem(row[i])
+				item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsDropEnabled)
+				self.setItem(cnt, i, item)
+			cnt += 1
+
+	def hightlight_rows(self, rows: list, color: str):
+		self.highlighted_rows = rows
+		clr = get_color(color)
+		for row in rows:
+			for i in range(2):
+				self.item(row, i).setBackground(QColor(clr))
 
 	def imp(self):
 		dialog = QFileDialog(self, 'Import - RefCraft')
@@ -122,18 +153,7 @@ class DOITable(QTableWidget):
 				msgbox.exec()
 				if msgbox.clickedButton() != yes_btn: return
 
-			self.clearContents()
-			cnt = self.rowCount()
-			for i in range(cnt):
-				self.removeRow(0)
-			cnt = 0
-			for row in file_data:
-				self.insertRow(cnt)
-				for i in range(2):
-					item = QTableWidgetItem(row[i])
-					item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsDropEnabled)
-					self.setItem(cnt, i, item)
-				cnt += 1
+			self.set_data(file_data)
 
 	def exp(self):
 		dialog = QFileDialog(self, 'Import - RefCraft')
@@ -145,8 +165,5 @@ class DOITable(QTableWidget):
 
 		if dialog.exec() == QFileDialog.DialogCode.Accepted and dialog.selectedFiles():
 			file = dialog.selectedFiles()[0]
-			data = []
-			for i in range(self.rowCount()):
-				data.append((self.item(i, 0).text(), self.item(i, 1).text()))
-			print(data)
+			data = self.get_value()
 			exp(file, data)

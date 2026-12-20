@@ -7,7 +7,7 @@
             "request": "launch",
             "program": "${workspaceFolder}/src/main.py",
             "console": "integratedTerminal",
-            "python": "python"
+            "python": "${workspaceFolder}/env/bin/python"
         }
     ]
 }

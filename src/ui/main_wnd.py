@@ -22,6 +22,7 @@ from PySide6.QtWidgets import QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QS
 
 from core.utils import get_wnd_size as g
 from .filling_widget import FillingWidget
+from .fetching_widget import FetchingWidget
 
 class RefCraftMainWnd(QMainWindow):
 	def __init__(self):
@@ -46,6 +47,9 @@ class RefCraftMainWnd(QMainWindow):
 
 		self.filling_widget = FillingWidget(self)
 		self.stk_widget.insertWidget(0, self.filling_widget)
+
+		self.fetching_widget = FetchingWidget(self)
+		self.stk_widget.insertWidget(1, self.fetching_widget)
 
 		self.stk_widget.setCurrentIndex(0)
 		self.main_layout.addWidget(self.stk_widget, alignment=Qt.AlignmentFlag.AlignCenter)

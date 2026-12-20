@@ -22,5 +22,9 @@ from PySide6.QtGui import  QGuiApplication
 def get_wnd_size() -> QSize:
 	screen = QGuiApplication.primaryScreen()
 	width = screen.size().width() * 2 // 5
-	height = width * 2 // 3
+	height = width * 7 // 10
 	return QSize(width, height)
+
+def get_color(color: str) -> str:
+	if color == 'red':
+		return '#FF7F7F'
